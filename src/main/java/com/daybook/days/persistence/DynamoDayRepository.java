@@ -2,6 +2,7 @@ package com.daybook.days.persistence;
 
 import static com.daybook.shared.dynamo.Items.instant;
 import static com.daybook.shared.dynamo.Items.key;
+import static com.daybook.shared.dynamo.Items.n;
 import static com.daybook.shared.dynamo.Items.num;
 import static com.daybook.shared.dynamo.Items.s;
 import static com.daybook.shared.dynamo.Items.str;
@@ -11,6 +12,7 @@ import com.daybook.days.DayRecord;
 import com.daybook.days.DayRepository;
 import com.daybook.shared.dynamo.DynamoProperties;
 import com.daybook.shared.dynamo.Items;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
@@ -61,6 +63,28 @@ class DynamoDayRepository implements DayRepository {
                     result.put(record.date(), record);
                 });
         return result;
+    }
+
+    @Override
+    public void touch(String userId, LocalDate date, Instant closesAt, Instant correctedAt) {
+        Map<String, AttributeValue> values = new HashMap<>();
+        values.put(":closesAt", s(closesAt.toString()));
+        values.put(":zero", n(0));
+        values.put(":one", n(1));
+        values.put(":type", s("DAY"));
+        String expression = "SET closesAt = if_not_exists(closesAt, :closesAt), #type = :type, "
+                + "version = if_not_exists(version, :zero) + :one";
+        if (correctedAt != null) {
+            values.put(":correctedAt", s(correctedAt.toString()));
+            expression += ", correctedAt = if_not_exists(correctedAt, :correctedAt)";
+        }
+        String finalExpression = expression;
+        dynamo.updateItem(builder -> builder
+                .tableName(table)
+                .key(key(userPk(userId), PREFIX + date))
+                .updateExpression(finalExpression)
+                .expressionAttributeNames(Map.of("#type", "type"))
+                .expressionAttributeValues(values));
     }
 
     private static DayRecord fromItem(Map<String, AttributeValue> item) {

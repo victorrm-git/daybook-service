@@ -42,9 +42,18 @@ mvn test
 | GET | `/api/v1/me` | Profile and settings; creates the profile on first call (`X-Timezone` header) |
 | GET | `/api/v1/days/today` | View of the current logical day |
 | GET | `/api/v1/days/pending` | Automatically closed days still inside the correction window |
+| GET | `/api/v1/days/{date}` | View of a past day |
+| PUT | `/api/v1/days/{date}/habits` | Mark habits as done / not done (current day or within the correction window) |
+| GET | `/api/v1/habits?status=ACTIVE\|ARCHIVED\|ALL` | List habits |
+| POST | `/api/v1/habits` | Create a habit |
+| GET | `/api/v1/habits/{id}` | Get a habit |
+| PUT | `/api/v1/habits/{id}` | Edit a habit (send `version` for optimistic locking) |
+| POST | `/api/v1/habits/{id}/archive` | Archive (keeps history and streaks) |
+| POST | `/api/v1/habits/{id}/unarchive` | Reactivate |
 | GET | `/actuator/health` | Health check |
 
-Errors follow RFC 9457 (`ProblemDetail`) with an extra `code` field.
+Errors follow RFC 9457 (`ProblemDetail`) with an extra `code` field, e.g. `VALIDATION_ERROR`, `NOT_FOUND`,
+`HABIT_NAME_TAKEN`, `CONCURRENT_MODIFICATION`, `HABIT_NOT_APPLICABLE`, `DAY_IN_FUTURE`, `DAY_LOCKED`.
 
 ## Modules
 

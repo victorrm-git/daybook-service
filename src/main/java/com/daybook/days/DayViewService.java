@@ -9,6 +9,7 @@ import com.daybook.habits.HabitQueries;
 import com.daybook.identity.ProfileService;
 import com.daybook.identity.UserProfile;
 import com.daybook.identity.UserSettings;
+import com.daybook.shared.error.ApiException;
 import com.daybook.shared.security.CurrentUser;
 import com.daybook.shared.time.LogicalDayCalculator;
 import com.daybook.tasks.DayTask;
@@ -21,6 +22,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /** Builds the view of a day by composing the habits, tasks and worklog modules. */
@@ -46,59 +48,83 @@ public class DayViewService {
 
     public DayView today(CurrentUser user) {
         UserProfile profile = profiles.getOrProvision(user, null);
+        return view(profile, profiles.today(profile));
+    }
+
+    public DayView day(CurrentUser user, LocalDate date) {
+        UserProfile profile = profiles.getOrProvision(user, null);
+        if (date.isAfter(profiles.today(profile))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "DAY_IN_FUTURE", "The day " + date + " has not started yet");
+        }
+        return view(profile, date);
+    }
+
+    /** Current state of a day: stored record (if any) and derived status. */
+    public DayState state(UserProfile profile, LocalDate date) {
         UserSettings settings = profile.settings();
         Instant now = clock.instant();
-        LocalDate today = LogicalDayCalculator.logicalDate(now, settings.timezone(), settings.cutoffTime());
-        String userId = profile.id();
-
-        DayRecord record = days.find(userId, today).orElse(null);
-        Instant closesAt = closesAt(record, today, settings);
+        DayRecord record = days.find(profile.id(), date).orElse(null);
+        Instant closesAt = closesAt(record, date, settings);
         DayStatus status = DayStatusResolver.resolve(record, closesAt, now);
-        Instant editableUntil = LogicalDayCalculator.editableUntil(closesAt, settings.correctionWindowDays());
+        boolean editable = !date.isBefore(profile.createdOn())
+                && DayStatusResolver.isEditable(status, closesAt, settings.correctionWindowDays(), now);
+        return new DayState(date, status, closesAt,
+                LogicalDayCalculator.editableUntil(closesAt, settings.correctionWindowDays()), editable);
+    }
 
-        List<Habit> habitsToday = habits.activeHabits(userId).stream()
-                .filter(habit -> habit.appliesOn(today))
+    public record DayState(LocalDate date, DayStatus status, Instant closesAt, Instant editableUntil,
+                           boolean editable) {
+    }
+
+    DayView view(UserProfile profile, LocalDate date) {
+        UserSettings settings = profile.settings();
+        String userId = profile.id();
+        LocalDate today = profiles.today(profile);
+        DayState state = state(profile, date);
+
+        List<Habit> habitsOfDay = habits.activeHabits(userId).stream()
+                .filter(habit -> habit.appliesOn(date))
                 .toList();
-        Map<String, Boolean> logs = habits.logsOn(userId, today, habitsToday.stream().map(Habit::id).toList());
-        List<HabitOfDay> habitViews = habitsToday.stream()
+        Map<String, Boolean> logs = habits.logsOn(userId, date, habitsOfDay.stream().map(Habit::id).toList());
+        List<HabitOfDay> habitViews = habitsOfDay.stream()
                 .map(habit -> new HabitOfDay(habit.id(), habit.name(), habit.icon(),
                         logs.get(habit.id()), habit.currentStreak(today)))
                 .toList();
 
-        List<DayTask> todayTasks = tasks.tasksFor(userId, today);
-        List<DayTask> tomorrowTasks = tasks.tasksFor(userId, today.plusDays(1));
+        List<DayTask> dayTasks = tasks.tasksFor(userId, date);
+        List<DayTask> nextDayTasks = tasks.tasksFor(userId, date.plusDays(1));
 
         Worklog worklog = settings.worklogEnabled()
-                ? worklogs.find(userId, today).filter(entry -> !entry.blank()).orElse(null)
+                ? worklogs.find(userId, date).filter(entry -> !entry.blank()).orElse(null)
                 : null;
 
         List<MissingToClose> missing = new ArrayList<>();
         if (habitViews.stream().anyMatch(habit -> habit.done() == null)) {
             missing.add(MissingToClose.HABITS);
         }
-        if (tomorrowTasks.isEmpty()) {
+        if (nextDayTasks.isEmpty()) {
             missing.add(MissingToClose.TOMORROW_TASKS);
         }
 
         List<Warning> warnings = new ArrayList<>();
-        if (isPreviousDayPending(profile, today, now)) {
+        if (date.equals(today) && isPending(profile, today.minusDays(1))) {
             warnings.add(Warning.PREVIOUS_DAY_NOT_CLOSED);
         }
-        if (!tomorrowTasks.isEmpty() && tomorrowTasks.size() < settings.recommendedTasks()) {
+        if (!nextDayTasks.isEmpty() && nextDayTasks.size() < settings.recommendedTasks()) {
             warnings.add(Warning.BELOW_RECOMMENDED_TASKS);
         }
 
         return new DayView(
-                today,
-                status,
-                closesAt,
-                DayStatusResolver.isEditable(status, closesAt, settings.correctionWindowDays(), now),
-                editableUntil,
+                date,
+                state.status(),
+                state.closesAt(),
+                state.editable(),
+                state.editableUntil(),
                 habitViews,
                 worklog,
-                todayTasks,
-                tomorrowTasks,
-                status == DayStatus.OPEN && missing.isEmpty(),
+                dayTasks,
+                nextDayTasks,
+                state.status() == DayStatus.OPEN && missing.isEmpty(),
                 List.copyOf(missing),
                 List.copyOf(warnings));
     }
@@ -108,7 +134,7 @@ public class DayViewService {
         UserProfile profile = profiles.getOrProvision(user, null);
         UserSettings settings = profile.settings();
         Instant now = clock.instant();
-        LocalDate today = LogicalDayCalculator.logicalDate(now, settings.timezone(), settings.cutoffTime());
+        LocalDate today = profiles.today(profile);
 
         LocalDate from = today.minusDays(settings.correctionWindowDays() + 1L);
         if (from.isBefore(profile.createdOn())) {
@@ -130,19 +156,16 @@ public class DayViewService {
         return pending;
     }
 
-    private boolean isPreviousDayPending(UserProfile profile, LocalDate today, Instant now) {
-        LocalDate yesterday = today.minusDays(1);
-        if (yesterday.isBefore(profile.createdOn())) {
+    private boolean isPending(UserProfile profile, LocalDate date) {
+        if (date.isBefore(profile.createdOn())) {
             return false;
         }
-        UserSettings settings = profile.settings();
-        DayRecord record = days.find(profile.id(), yesterday).orElse(null);
-        Instant closesAt = closesAt(record, yesterday, settings);
-        DayStatus status = DayStatusResolver.resolve(record, closesAt, now);
-        return DayStatusResolver.isPending(status, closesAt, settings.correctionWindowDays(), now);
+        DayState state = state(profile, date);
+        return DayStatusResolver.isPending(state.status(), state.closesAt(),
+                profile.settings().correctionWindowDays(), clock.instant());
     }
 
-    private static Instant closesAt(DayRecord record, LocalDate date, UserSettings settings) {
+    static Instant closesAt(DayRecord record, LocalDate date, UserSettings settings) {
         if (record != null && record.closesAt() != null) {
             return record.closesAt();
         }
