@@ -22,7 +22,9 @@ class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ProblemDetail handleApiException(ApiException ex) {
-        return problem(ex.status(), ex.code(), ex.getMessage());
+        ProblemDetail problem = problem(ex.status(), ex.code(), ex.getMessage());
+        ex.properties().forEach(problem::setProperty);
+        return problem;
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
