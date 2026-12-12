@@ -25,6 +25,17 @@ The `local` profile:
 - creates the `daybook-local` table in DynamoDB Local on start-up;
 - replaces Amazon Cognito with a local identity provider (`/api/v1/local-auth/*`) that issues HS256 tokens with the same claims Cognito provides.
 
+## Docker image
+
+```bash
+docker build -t daybook-service .
+# For AWS (ECS Fargate on ARM / Graviton)
+docker buildx build --platform linux/arm64 -t daybook-service .
+```
+
+In AWS the image is built and pushed by `cdk deploy` from the `daybook-infra` repository, and the
+service runs with `SPRING_PROFILES_ACTIVE=dev` (Cognito issues the tokens).
+
 ## Tests
 
 ```bash
