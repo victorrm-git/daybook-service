@@ -45,6 +45,7 @@ mvn test
 | GET | `/api/v1/days/{date}` | View of a past day |
 | PUT | `/api/v1/days/{date}/habits` | Mark habits as done / not done (current day or within the correction window) |
 | PUT | `/api/v1/days/{date}/worklog` | Save "done & learned" |
+| GET | `/api/v1/worklog?from&to` | "Done & learned" history (max. 366 days), newest first, with `editable` per entry |
 | GET | `/api/v1/days/{date}/tasks` | Tasks of a day |
 | PUT | `/api/v1/days/{date}/tasks` | Set 1–3 tasks for today or tomorrow |
 | PATCH | `/api/v1/days/{date}/tasks/{position}` | Mark a task as completed |

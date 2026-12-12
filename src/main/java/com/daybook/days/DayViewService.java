@@ -68,6 +68,31 @@ public class DayViewService {
         return tasks.tasksFor(profile.id(), date);
     }
 
+    /** Worklog entry of a day, with whether it can still be edited. */
+    public record WorklogEntry(LocalDate date, String done, String learned, boolean editable) {
+    }
+
+    public static final int MAX_WORKLOG_RANGE_DAYS = 366;
+
+    /** Non-empty worklog entries between two dates, newest first. */
+    public List<WorklogEntry> worklog(CurrentUser user, LocalDate from, LocalDate to) {
+        if (to.isBefore(from) || from.plusDays(MAX_WORKLOG_RANGE_DAYS).isBefore(to)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR",
+                    "The range must be valid and at most " + MAX_WORKLOG_RANGE_DAYS + " days");
+        }
+        UserProfile profile = profiles.getOrProvision(user, null);
+        LocalDate today = profiles.today(profile);
+        // Only recent days can still be editable; older ones are read-only without checking.
+        LocalDate oldestEditable = today.minusDays(profile.settings().correctionWindowDays() + 1L);
+        return worklogs.findBetween(profile.id(), from, to).entrySet().stream()
+                .filter(entry -> !entry.getValue().blank())
+                .sorted(Map.Entry.<LocalDate, Worklog>comparingByKey().reversed())
+                .map(entry -> new WorklogEntry(entry.getKey(), entry.getValue().done(), entry.getValue().learned(),
+                        !entry.getKey().isBefore(oldestEditable) && !entry.getKey().isAfter(today)
+                                && state(profile, entry.getKey()).editable()))
+                .toList();
+    }
+
     /** Current state of a day: stored record (if any) and derived status. */
     public DayState state(UserProfile profile, LocalDate date) {
         UserSettings settings = profile.settings();
