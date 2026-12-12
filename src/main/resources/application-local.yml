@@ -1,0 +1,12 @@
+# Local development: DynamoDB Local (docker compose) and the local identity provider.
+daybook:
+  dynamodb:
+    endpoint: http://localhost:8000
+  local-auth:
+    # Only for local development. Never reuse this value anywhere else.
+    secret: local-development-secret-change-me-0123456789
+    token-ttl: 12h
+
+logging:
+  level:
+    com.daybook: DEBUG

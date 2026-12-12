@@ -1,0 +1,14 @@
+# AWS "dev" environment (pending): Cognito issues the tokens.
+daybook:
+  dynamodb:
+    table-name: daybook-dev
+  cors:
+    allowed-origins:
+      - ${DAYBOOK_UI_ORIGIN}
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${COGNITO_ISSUER_URI}
