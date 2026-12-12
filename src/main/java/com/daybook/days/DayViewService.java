@@ -59,6 +59,15 @@ public class DayViewService {
         return view(profile, date);
     }
 
+    /** Tasks of a day (today, tomorrow or a past day). */
+    public List<DayTask> tasks(CurrentUser user, LocalDate date) {
+        UserProfile profile = profiles.getOrProvision(user, null);
+        if (date.isAfter(profiles.today(profile).plusDays(1))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "DAY_IN_FUTURE", "No tasks can exist for " + date);
+        }
+        return tasks.tasksFor(profile.id(), date);
+    }
+
     /** Current state of a day: stored record (if any) and derived status. */
     public DayState state(UserProfile profile, LocalDate date) {
         UserSettings settings = profile.settings();
@@ -156,7 +165,7 @@ public class DayViewService {
         return pending;
     }
 
-    private boolean isPending(UserProfile profile, LocalDate date) {
+    boolean isPending(UserProfile profile, LocalDate date) {
         if (date.isBefore(profile.createdOn())) {
             return false;
         }

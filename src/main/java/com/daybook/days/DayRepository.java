@@ -18,4 +18,10 @@ public interface DayRepository {
      * {@code correctedAt} is not null, marks it as corrected.
      */
     void touch(String userId, LocalDate date, Instant closesAt, Instant correctedAt);
+
+    /**
+     * Records a manual close. Fails (returns {@code false}) if the day was already closed manually
+     * or if {@code closedAt} is not before the day's closing instant.
+     */
+    boolean closeManually(String userId, LocalDate date, Instant closesAt, Instant closedAt);
 }

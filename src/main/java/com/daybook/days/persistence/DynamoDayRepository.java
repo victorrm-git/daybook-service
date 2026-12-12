@@ -20,6 +20,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Repository;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 
 /** Day: {@code SK=DAY#{date}}. */
 @Repository
@@ -85,6 +86,32 @@ class DynamoDayRepository implements DayRepository {
                 .updateExpression(finalExpression)
                 .expressionAttributeNames(Map.of("#type", "type"))
                 .expressionAttributeValues(values));
+    }
+
+    @Override
+    public boolean closeManually(String userId, LocalDate date, Instant closesAt, Instant closedAt) {
+        if (!closedAt.isBefore(closesAt)) {
+            return false;
+        }
+        Map<String, AttributeValue> values = new HashMap<>();
+        values.put(":closesAt", s(closesAt.toString()));
+        values.put(":closedAt", s(closedAt.toString()));
+        values.put(":zero", n(0));
+        values.put(":one", n(1));
+        values.put(":type", s("DAY"));
+        try {
+            dynamo.updateItem(builder -> builder
+                    .tableName(table)
+                    .key(key(userPk(userId), PREFIX + date))
+                    .updateExpression("SET closesAt = if_not_exists(closesAt, :closesAt), #type = :type, "
+                            + "closedManuallyAt = :closedAt, version = if_not_exists(version, :zero) + :one")
+                    .conditionExpression("attribute_not_exists(closedManuallyAt)")
+                    .expressionAttributeNames(Map.of("#type", "type"))
+                    .expressionAttributeValues(values));
+            return true;
+        } catch (ConditionalCheckFailedException alreadyClosed) {
+            return false;
+        }
     }
 
     private static DayRecord fromItem(Map<String, AttributeValue> item) {
