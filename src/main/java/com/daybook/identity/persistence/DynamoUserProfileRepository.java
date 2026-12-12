@@ -60,6 +60,20 @@ class DynamoUserProfileRepository implements UserProfileRepository {
         }
     }
 
+    @Override
+    public boolean update(UserProfile profile) {
+        try {
+            dynamo.putItem(builder -> builder
+                    .tableName(table)
+                    .item(toItem(profile))
+                    .conditionExpression("version = :expected")
+                    .expressionAttributeValues(Map.of(":expected", n(profile.version() - 1))));
+            return true;
+        } catch (ConditionalCheckFailedException conflict) {
+            return false;
+        }
+    }
+
     private static Map<String, AttributeValue> toItem(UserProfile profile) {
         UserSettings settings = profile.settings();
         Map<String, AttributeValue> item = new HashMap<>(key(userPk(profile.id()), SK_PROFILE));

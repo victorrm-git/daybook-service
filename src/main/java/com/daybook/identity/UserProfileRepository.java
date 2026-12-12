@@ -9,4 +9,11 @@ public interface UserProfileRepository {
 
     /** Stores the profile only if it does not exist yet. Returns {@code false} if it already existed. */
     boolean createIfAbsent(UserProfile profile);
+
+    /**
+     * Replaces the stored profile if its version is {@code profile.version() - 1}.
+     *
+     * @return {@code false} on a concurrent modification
+     */
+    boolean update(UserProfile profile);
 }

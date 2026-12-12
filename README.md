@@ -40,6 +40,8 @@ mvn test
 | POST | `/api/v1/local-auth/sign-up` | Create a local account (local profile only) |
 | POST | `/api/v1/local-auth/sign-in` | Get an access token (local profile only) |
 | GET | `/api/v1/me` | Profile and settings; creates the profile on first call (`X-Timezone` header) |
+| PATCH | `/api/v1/me` | Edit first name, last name and alias |
+| PATCH | `/api/v1/me/settings` | Edit time zone, cut-off time, correction window, recommended tasks and "done & learned" |
 | GET | `/api/v1/days/today` | View of the current logical day |
 | GET | `/api/v1/days/pending` | Automatically closed days still inside the correction window |
 | GET | `/api/v1/days/{date}` | View of a past day |
