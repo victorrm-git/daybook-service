@@ -55,6 +55,14 @@ mvn test
 | PUT | `/api/v1/habits/{id}` | Edit a habit (send `version` for optimistic locking) |
 | POST | `/api/v1/habits/{id}/archive` | Archive (keeps history and streaks) |
 | POST | `/api/v1/habits/{id}/unarchive` | Reactivate |
+| GET / POST | `/api/v1/horizons` | List (creates the 3 default horizons on first call) / create horizons |
+| PUT / DELETE | `/api/v1/horizons/{id}` | Edit / delete a horizon (`HORIZON_IN_USE`, `LAST_HORIZON`) |
+| PUT | `/api/v1/horizons/order` | Reorder horizons |
+| GET / POST | `/api/v1/goals` | List (`horizonId`, `status`) / create goals |
+| GET / PUT / DELETE | `/api/v1/goals/{id}` | Get / edit / delete a goal and its reviews |
+| PATCH | `/api/v1/goals/{id}/status` | `ACTIVE`, `COMPLETED` or `ABANDONED` |
+| GET / POST | `/api/v1/goals/{id}/reviews` | Review history / review a goal today |
+| GET | `/api/v1/reviews/pending` | Due horizons with the goals that still need review |
 | GET | `/actuator/health` | Health check |
 
 Errors follow RFC 9457 (`ProblemDetail`) with an extra `code` field, e.g. `VALIDATION_ERROR`, `NOT_FOUND`,
@@ -72,6 +80,7 @@ Errors follow RFC 9457 (`ProblemDetail`) with an extra `code` field, e.g. `VALID
 | `tasks` | Daily tasks behind the `TaskProvider` port |
 | `worklog` | Done & learned |
 | `days` | Day status (derived, no scheduled jobs) and the day view |
+| `goals` | Horizons, goals and periodic reviews |
 
 Each module exposes its public API in its base package; sub-packages (`persistence`, `web`) are internal.
 
