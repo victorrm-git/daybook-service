@@ -14,7 +14,7 @@ public interface DayRepository {
     Map<LocalDate, DayRecord> findBetween(String userId, LocalDate from, LocalDate to);
 
     /**
-     * Creates the day if it does not exist (keeping an existing {@code closesAt}) and, if
+     * Creates the day if it does not exist, stores its {@code closesAt} and, if
      * {@code correctedAt} is not null, marks it as corrected.
      */
     void touch(String userId, LocalDate date, Instant closesAt, Instant correctedAt);

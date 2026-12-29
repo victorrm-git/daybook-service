@@ -30,10 +30,4 @@ public final class DayStatusResolver {
         return status == DayStatus.OPEN
                 || now.isBefore(LogicalDayCalculator.editableUntil(closesAt, correctionWindowDays));
     }
-
-    /** An automatically closed day that can still be completed. */
-    public static boolean isPending(DayStatus status, Instant closesAt, int correctionWindowDays, Instant now) {
-        return status == DayStatus.CLOSED_AUTO
-                && now.isBefore(LogicalDayCalculator.editableUntil(closesAt, correctionWindowDays));
-    }
 }

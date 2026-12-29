@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class DayStatusResolverTest {
@@ -36,12 +37,13 @@ class DayStatusResolverTest {
     }
 
     @Test
-    void autoClosedDayIsPendingOnlyInsideTheCorrectionWindow() {
+    void closedDaysAreEditableOnlyInsideTheCorrectionWindow() {
         Instant insideWindow = CLOSES_AT.plusSeconds(23 * 3600);
         Instant afterWindow = CLOSES_AT.plusSeconds(24 * 3600);
 
-        assertThat(DayStatusResolver.isPending(DayStatus.CLOSED_AUTO, CLOSES_AT, 1, insideWindow)).isTrue();
-        assertThat(DayStatusResolver.isPending(DayStatus.CLOSED_AUTO, CLOSES_AT, 1, afterWindow)).isFalse();
-        assertThat(DayStatusResolver.isEditable(DayStatus.CLOSED_AUTO, CLOSES_AT, 1, afterWindow)).isFalse();
+        for (DayStatus status : List.of(DayStatus.CLOSED_AUTO, DayStatus.CLOSED_MANUAL, DayStatus.CORRECTED)) {
+            assertThat(DayStatusResolver.isEditable(status, CLOSES_AT, 1, insideWindow)).isTrue();
+            assertThat(DayStatusResolver.isEditable(status, CLOSES_AT, 1, afterWindow)).isFalse();
+        }
     }
 }

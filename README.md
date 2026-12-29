@@ -54,7 +54,7 @@ mvn test
 | PATCH | `/api/v1/me` | Edit first name, last name and alias |
 | PATCH | `/api/v1/me/settings` | Edit time zone, cut-off time, correction window, recommended tasks and "done & learned" |
 | GET | `/api/v1/days/today` | View of the current logical day |
-| GET | `/api/v1/days/pending` | Automatically closed days still inside the correction window |
+| GET | `/api/v1/days/pending` | Past days (closed by hand or automatically) that can still be edited, with their `status` |
 | GET | `/api/v1/days/{date}` | View of a past day |
 | PUT | `/api/v1/days/{date}/habits` | Mark habits as done / not done (current day or within the correction window) |
 | PUT | `/api/v1/days/{date}/worklog` | Save "done & learned" |
@@ -62,7 +62,7 @@ mvn test
 | GET | `/api/v1/days/{date}/tasks` | Tasks of a day |
 | PUT | `/api/v1/days/{date}/tasks` | Set 1–3 tasks for today or tomorrow |
 | PATCH | `/api/v1/days/{date}/tasks/{position}` | Mark a task as completed |
-| POST | `/api/v1/days/{date}/close` | Manual close of the current day (`CLOSE_INCOMPLETE` lists what is missing) |
+| POST | `/api/v1/days/{date}/close` | Manual close of the current day. Optional: nothing is required and the day closes by itself at the cut-off time (00:00 by default) |
 | GET | `/api/v1/habits?status=ACTIVE\|ARCHIVED\|ALL` | List habits |
 | POST | `/api/v1/habits` | Create a habit |
 | GET | `/api/v1/habits/{id}` | Get a habit |
@@ -81,7 +81,7 @@ mvn test
 
 Errors follow RFC 9457 (`ProblemDetail`) with an extra `code` field, e.g. `VALIDATION_ERROR`, `NOT_FOUND`,
 `HABIT_NAME_TAKEN`, `CONCURRENT_MODIFICATION`, `HABIT_NOT_APPLICABLE`, `DAY_IN_FUTURE`, `DAY_LOCKED`,
-`DAY_NOT_OPEN`, `CLOSE_INCOMPLETE`, `TASK_LIMIT_EXCEEDED`, `TASKS_NOT_EDITABLE`, `WORKLOG_DISABLED`.
+`DAY_NOT_OPEN`, `TASK_LIMIT_EXCEEDED`, `TASKS_NOT_EDITABLE`, `WORKLOG_DISABLED`.
 
 ## Modules
 
