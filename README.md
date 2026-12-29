@@ -77,6 +77,13 @@ mvn test
 | PATCH | `/api/v1/goals/{id}/status` | `ACTIVE`, `COMPLETED` or `ABANDONED` |
 | GET / POST | `/api/v1/goals/{id}/reviews` | Review history / review a goal today |
 | GET | `/api/v1/reviews/pending` | Due horizons with the goals that still need review |
+| GET / POST | `/api/v1/projects` | Board of projects, by column and position / create a project |
+| GET / PUT / DELETE | `/api/v1/projects/{id}` | Get / edit title, description and due date / delete with its comments |
+| PUT | `/api/v1/projects/{id}/position` | Move to a column (`TODO`, `IN_PROGRESS`, `DONE`) and `index`; returns the board |
+| POST | `/api/v1/projects/{id}/tasks` | Add a task (max. 100) |
+| PATCH / DELETE | `/api/v1/projects/{id}/tasks/{taskId}` | Rename or complete / delete a task |
+| GET / POST | `/api/v1/projects/{id}/comments` | Comments, newest first / add a comment |
+| DELETE | `/api/v1/projects/{id}/comments/{commentId}` | Delete a comment |
 | GET | `/actuator/health` | Health check |
 
 Errors follow RFC 9457 (`ProblemDetail`) with an extra `code` field, e.g. `VALIDATION_ERROR`, `NOT_FOUND`,
@@ -95,6 +102,7 @@ Errors follow RFC 9457 (`ProblemDetail`) with an extra `code` field, e.g. `VALID
 | `worklog` | Done & learned |
 | `days` | Day status (derived, no scheduled jobs) and the day view |
 | `goals` | Horizons, goals and periodic reviews |
+| `projects` | Board of projects with tasks, comments and due dates |
 
 Each module exposes its public API in its base package; sub-packages (`persistence`, `web`) are internal.
 
