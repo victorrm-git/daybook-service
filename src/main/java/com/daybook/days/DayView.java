@@ -25,14 +25,15 @@ public record DayView(
     public record HabitOfDay(String habitId, String name, String icon, Boolean done, int currentStreak) {
     }
 
+    /** What is still empty. Informative only: it never prevents closing the day. */
     public enum MissingToClose {
         HABITS, TOMORROW_TASKS
     }
 
     public enum Warning {
-        PREVIOUS_DAY_NOT_CLOSED, BELOW_RECOMMENDED_TASKS
+        BELOW_RECOMMENDED_TASKS
     }
 
-    public record PendingDay(LocalDate date, Instant editableUntil) {
+    public record PendingDay(LocalDate date, DayStatus status, Instant editableUntil) {
     }
 }

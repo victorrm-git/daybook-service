@@ -98,7 +98,7 @@ public class DayViewService {
         UserSettings settings = profile.settings();
         Instant now = clock.instant();
         DayRecord record = days.find(profile.id(), date).orElse(null);
-        Instant closesAt = closesAt(record, date, settings);
+        Instant closesAt = closesAt(record, date, settings, now);
         DayStatus status = DayStatusResolver.resolve(record, closesAt, now);
         boolean editable = !date.isBefore(profile.createdOn())
                 && DayStatusResolver.isEditable(status, closesAt, settings.correctionWindowDays(), now);
@@ -141,9 +141,6 @@ public class DayViewService {
         }
 
         List<Warning> warnings = new ArrayList<>();
-        if (date.equals(today) && isPending(profile, today.minusDays(1))) {
-            warnings.add(Warning.PREVIOUS_DAY_NOT_CLOSED);
-        }
         if (!nextDayTasks.isEmpty() && nextDayTasks.size() < settings.recommendedTasks()) {
             warnings.add(Warning.BELOW_RECOMMENDED_TASKS);
         }
@@ -158,12 +155,12 @@ public class DayViewService {
                 worklog,
                 dayTasks,
                 nextDayTasks,
-                state.status() == DayStatus.OPEN && missing.isEmpty(),
+                state.status() == DayStatus.OPEN,
                 List.copyOf(missing),
                 List.copyOf(warnings));
     }
 
-    /** Automatically closed days that are still inside the correction window, oldest first. */
+    /** Past days, however they were closed, that are still inside the correction window, oldest first. */
     public List<PendingDay> pending(CurrentUser user) {
         UserProfile profile = profiles.getOrProvision(user, null);
         UserSettings settings = profile.settings();
@@ -180,29 +177,26 @@ public class DayViewService {
         List<PendingDay> pending = new ArrayList<>();
         for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
             DayRecord record = stored.get(date);
-            Instant closesAt = closesAt(record, date, settings);
+            Instant closesAt = closesAt(record, date, settings, now);
             DayStatus status = DayStatusResolver.resolve(record, closesAt, now);
-            if (DayStatusResolver.isPending(status, closesAt, settings.correctionWindowDays(), now)) {
-                pending.add(new PendingDay(date,
+            if (DayStatusResolver.isEditable(status, closesAt, settings.correctionWindowDays(), now)) {
+                pending.add(new PendingDay(date, status,
                         LogicalDayCalculator.editableUntil(closesAt, settings.correctionWindowDays())));
             }
         }
         return pending;
     }
 
-    boolean isPending(UserProfile profile, LocalDate date) {
-        if (date.isBefore(profile.createdOn())) {
-            return false;
-        }
-        DayState state = state(profile, date);
-        return DayStatusResolver.isPending(state.status(), state.closesAt(),
-                profile.settings().correctionWindowDays(), clock.instant());
-    }
-
-    static Instant closesAt(DayRecord record, LocalDate date, UserSettings settings) {
-        if (record != null && record.closesAt() != null) {
+    /**
+     * Closing instant of a day. The current day always follows the current settings, so a new
+     * cut-off applies at once; a day that is already over keeps the instant it closed at.
+     */
+    static Instant closesAt(DayRecord record, LocalDate date, UserSettings settings, Instant now) {
+        Instant fromSettings = LogicalDayCalculator.closesAt(date, settings.timezone(), settings.cutoffTime());
+        boolean dayIsOver = !now.isBefore(fromSettings);
+        if (dayIsOver && record != null && record.closesAt() != null && !record.closesAt().isAfter(now)) {
             return record.closesAt();
         }
-        return LogicalDayCalculator.closesAt(date, settings.timezone(), settings.cutoffTime());
+        return fromSettings;
     }
 }

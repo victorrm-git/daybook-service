@@ -73,7 +73,7 @@ class DynamoDayRepository implements DayRepository {
         values.put(":zero", n(0));
         values.put(":one", n(1));
         values.put(":type", s("DAY"));
-        String expression = "SET closesAt = if_not_exists(closesAt, :closesAt), #type = :type, "
+        String expression = "SET closesAt = :closesAt, #type = :type, "
                 + "version = if_not_exists(version, :zero) + :one";
         if (correctedAt != null) {
             values.put(":correctedAt", s(correctedAt.toString()));
@@ -103,7 +103,7 @@ class DynamoDayRepository implements DayRepository {
             dynamo.updateItem(builder -> builder
                     .tableName(table)
                     .key(key(userPk(userId), PREFIX + date))
-                    .updateExpression("SET closesAt = if_not_exists(closesAt, :closesAt), #type = :type, "
+                    .updateExpression("SET closesAt = :closesAt, #type = :type, "
                             + "closedManuallyAt = :closedAt, version = if_not_exists(version, :zero) + :one")
                     .conditionExpression("attribute_not_exists(closedManuallyAt)")
                     .expressionAttributeNames(Map.of("#type", "type"))
